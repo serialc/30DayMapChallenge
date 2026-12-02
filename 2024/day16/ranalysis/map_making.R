@@ -5,6 +5,7 @@ library(sf)
 library(osmdata) #install.packages('osmdata')
 library(classInt)
 library(RColorBrewer)
+library(ggspatial) #install.packages('ggspatial')
 
 ## Load data
 # get the postal codes
@@ -74,24 +75,45 @@ mapcols <- findColours(cli, blues)
 ## Mapping
 #st_bbox(gpc)
 # to find the desired mapping bounds use: locator() 
-svg(filename = 'visitors.svg', width = diff(st_bbox(pbnds)[c(1,3)])/10000, height = diff(st_bbox(pbnds)[c(2,4)])/10000)
-par(mar=c(1,1,1,1))
 
-plot(pbnds$geometry)
-plot(be$geometry, col=mapcols, add=TRUE, lty=0)
-plot(bpc$geometry, border=adjustcolor("black", alpha.f = 0.3), add=TRUE)
+par(mar=c(1,1,1,1))
+plot(e$geometry)
+plot(e['freq'])
+
+brewer.pal('Blues')
+
+plot(e$geometry, xlim=c(-315996, -223385), ylim=c(-192479, -62977), lty=0, main="")
+plot(e$geometry, border=adjustcolor("black", alpha.f = 0.3), add=TRUE)
 
 # add roads, rivers, border
-plot(phwy$geometry, col=adjustcolor('orange', alpha.f = 0.7), lwd=1, add=TRUE)
-plot(priv$geometry[!is.na(priv$`name:de`)], col='blue', lwd=2, add=TRUE)
-plot(pbord$geometry, col="pink", lwd=2, add=TRUE)
-plot(prail$geometry, col="green", lwd=2, add=TRUE)
+# download the data
 
-dev.off()
+# need bbox/bnds in WGS84
+bnds <- st_transform(st_bbox(e), crs=4326)
 
+osm_save_name = 'osm_features.RData'
+if( file.exists(osm_save_name) ) {
+  load(osm_save_name)
+} else {
+  hwy_opq <- opq(bbox=bnds, timeout = 180)
+  hwy_opqf <- add_osm_feature(hwy_opq, key = "highway", value = "motorway")
+  hwy <- osmdata_sf(hwy_opqf, quiet = FALSE)
+  
+  riv_opq <- opq(bbox=bnds, timeout = 180)
+  riv_opqf <- add_osm_feature(riv_opq, key = "waterway", value = "river")
+  riv <- osmdata_sf(riv_opqf, quiet = FALSE)
+  
+  bord_opq <- opq(bbox=bnds, timeout = 180)
+  bord_opqf <- add_osm_feature(bord_opq, key = "admin_level", value = 2)
+  bord <- osmdata_sf(bord_opqf, quiet = FALSE)
 
+  save(hwy, file=osm_save_name)
+}
 
-# for scale how wide is the bounding box
-diff(st_bbox(pbnds)[c(1,3)]) # 73.663 km
+phwy <- st_transform(hwy$osm_lines, 4839)
+phwy_simp <- st_simplify(phwy)
 
-
+plot(phwy_simp$geometry)
+plot(phwy_simp$geometry, col="black", lwd=2, add=TRUE)
+plot(phwy$geometry, col='black', lwd=2, add=TRUE)
+plot(add=TRUE, riv, col='blue', lwd=2)
